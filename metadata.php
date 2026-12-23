@@ -31,7 +31,7 @@ $aModule = [
         'de' => 'Mollie-Zahlungsintegration mit Smart Contracts für OXID eShop 7',
         'en' => 'Mollie payment integration with Smart Contracts for OXID eShop 7',
     ],
-    'version' => '1.0.0-rc.1',
+    'version' => '1.0.0-rc.2',
     'author' => 'OXID eSales AG',
     'url' => 'https://github.com/OXID-eSales/mollie-payment',
     'email' => 'info@oxid-esales.com',
