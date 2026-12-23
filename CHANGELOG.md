@@ -5,6 +5,11 @@ All notable changes to this module are documented here. Format follows
 
 ## [Unreleased]
 
+## [v1.0.0-rc.2] - 2026-12-23
+
+### Changed (release hygiene)
+- **Requires `oxid-esales/payment-base` `^1.8.0-rc5`** (was `^v1.7`). `^v1.7` promised compatibility with payment-base releases that lack classes this module uses (from v1.8.0-rc3). `metadata.php` carries the tag's version (1.0.0-rc.2).
+
 ### Fixed (sprint 149 AW)
 - **A "paid" webhook does not continue with a contract copy from before its own commit.** When the read after the
   commit or after the capture booking found nothing, the fulfiller saved the old copy with no log. The delivery now
