@@ -5,6 +5,10 @@ All notable changes to this module are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- **OPC-312: `EarlyOrderCreationHandler` comes from payment-base.** The module no longer redefines payment-base's
+  service (needs payment-base `^1.8.0-rc9`).
+
 ## [v1.0.0-rc.2] - 2026-12-23
 
 ### Changed (release hygiene)
