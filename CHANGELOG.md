@@ -5,6 +5,14 @@ All notable changes to this module are documented here. Format follows
 
 ## [Unreleased]
 
+## [v1.0.0-rc.3] - 2026-12-29
+
+### Changed
+- **Requires `oxid-esales/payment-base` `^1.8.0-rc9`.** OPC-312 moved the `EarlyOrderCreationHandler` definition into
+  payment-base v1.8.0-rc9; with an older payment-base this module has no early-order handler and no order is created.
+- **OPC-312: `EarlyOrderCreationHandler` comes from payment-base.** The module no longer redefines payment-base's
+  service (needs payment-base `^1.8.0-rc9`).
+
 ## [v1.0.0-rc.2] - 2026-12-23
 
 ### Changed (release hygiene)

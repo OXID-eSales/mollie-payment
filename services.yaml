@@ -196,9 +196,8 @@ services:
   # Sprint 4: checkout flow.
   #   - MollieContractCreationHandler (priority 100, self-reported via getPriority())
   #     creates the DRAFT contract and dispatches the shared ContractDraftCompletedEvent.
-  #   - payment-base's EarlyOrderCreationHandler (priority 90 — not self-tagged by
-  #     payment-base, so it must be tagged here) mints the NOT_FINISHED order + order
-  #     number in response.
+  #   - payment-base's EarlyOrderCreationHandler (defined and tagged by payment-base,
+  #     OPC-312) mints the NOT_FINISHED order + order number in response.
   #   - MollieCheckoutSessionHandler (priority 10, self-reported) then creates the Mollie
   #     payment and stores the checkout URL back on the contract + context.
   # All three fire off ONE dispatch of MollieCheckoutSessionRequestEvent from
@@ -237,16 +236,8 @@ services:
       - '@OxidEsales\PaymentBase\Logging\ThrowableSummaryInterface'
     public: true
 
-  OxidEsales\PaymentBase\EventSystem\Handler\EarlyOrderCreationHandler:
-    arguments:
-      $contractRepository: '@OxidEsales\PaymentBase\Repository\ContractRepositoryInterface'
-      # OPC-175: creates the order of a new contract, rewrites the order of a
-      # contract that continues the open attempt (one order, one contract).
-      $earlyOrders: '@OxidEsales\PaymentBase\Adapter\EarlyOrderWriterInterface'
-      $openAttempts: '@OxidEsales\PaymentBase\Checkout\OpenCheckoutAttemptRegistryInterface'
-    tags:
-      - { name: payment.event_handler, priority: 90 }
-    public: false
+  # payment-base's EarlyOrderCreationHandler is defined and tagged by payment-base itself (OPC-312, v1.8.0-rc9):
+  # do not redefine it here.
 
   OxidEsales\Payments\Mollie\EventSystem\Handler\MollieCheckoutSessionHandler:
     arguments:

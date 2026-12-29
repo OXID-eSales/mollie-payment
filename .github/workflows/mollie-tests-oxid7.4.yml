@@ -123,6 +123,11 @@ jobs:
 
       - name: Install payment-base at shop level
         run: |
+          # Composer >= 2.10 refuses every phpmailer/phpmailer release (oxideshop-ce requires ^6.5) on its security advisories;
+          # it is the shop core's dependency, not ours. Ignore that one package only - any other insecure package still blocks.
+          # graphql-base 12 (the 7.4 line, installed in the integration job's GraphQL phase) pins webonyx/graphql-php
+          # ~15.30.2 and lcobucci/jwt ^4.1, both blocked the same way; they are GraphQL's dependencies, not ours.
+          docker compose exec -T php composer config --json policy.advisories.ignore '["phpmailer/phpmailer","webonyx/graphql-php","lcobucci/jwt"]'
           docker compose exec -T php composer require "oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}" --no-interaction --no-update
 
       - name: Install module
@@ -310,7 +315,11 @@ jobs:
 
       - name: Pin payment-base
         working-directory: source/test-module
-        run: composer require "oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}" --no-update --no-interaction
+        run: |
+          # Composer >= 2.10 refuses every phpmailer/phpmailer release (oxideshop-ce requires ^6.5) on its security advisories;
+          # it is the shop core's dependency, not ours. Ignore that one package only - any other insecure package still blocks.
+          composer config --json policy.advisories.ignore '["phpmailer/phpmailer"]'
+          composer require "oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}" --no-update --no-interaction
 
       - name: Install module dependencies
         id: dependencies
@@ -367,7 +376,11 @@ jobs:
 
       - name: Pin payment-base
         working-directory: source/test-module
-        run: composer require "oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}" --no-update --no-interaction
+        run: |
+          # Composer >= 2.10 refuses every phpmailer/phpmailer release (oxideshop-ce requires ^6.5) on its security advisories;
+          # it is the shop core's dependency, not ours. Ignore that one package only - any other insecure package still blocks.
+          composer config --json policy.advisories.ignore '["phpmailer/phpmailer"]'
+          composer require "oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}" --no-update --no-interaction
 
       - name: Install module dependencies
         working-directory: source/test-module
@@ -433,6 +446,9 @@ jobs:
 
       - name: Pin payment-base
         run: |
+          # Composer >= 2.10 refuses every phpmailer/phpmailer release (oxideshop-ce requires ^6.5) on its security advisories;
+          # it is the shop core's dependency, not ours. Ignore that one package only - any other insecure package still blocks.
+          docker compose exec -T php bash -c "cd /var/www/test-module && composer config --json policy.advisories.ignore '[\"phpmailer/phpmailer\"]'"
           docker compose exec -T php bash -c "cd /var/www/test-module && composer require 'oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}' --no-update --no-interaction"
 
       - name: Install module dependencies
@@ -507,6 +523,11 @@ jobs:
 
       - name: Install payment-base at shop level
         run: |
+          # Composer >= 2.10 refuses every phpmailer/phpmailer release (oxideshop-ce requires ^6.5) on its security advisories;
+          # it is the shop core's dependency, not ours. Ignore that one package only - any other insecure package still blocks.
+          # graphql-base 12 (the 7.4 line, installed in the integration job's GraphQL phase) pins webonyx/graphql-php
+          # ~15.30.2 and lcobucci/jwt ^4.1, both blocked the same way; they are GraphQL's dependencies, not ours.
+          docker compose exec -T php composer config --json policy.advisories.ignore '["phpmailer/phpmailer","webonyx/graphql-php","lcobucci/jwt"]'
           docker compose exec -T php composer require "oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}" --no-interaction --no-update
 
       - name: Install testing dependencies
@@ -552,7 +573,11 @@ jobs:
 
       # ---- Phase 2: GraphQL installed into the same shop --------------------------------------
       - name: Phase 2 - install and activate graphql-base and graphql-storefront
+        # graphql-base 12.0.2 lets webonyx/graphql-php float to 15.53, whose ObjectType::initializeFields() is
+        # protected; graphqlite 7.0.0 overrides it as private and every schema build dies with a fatal error.
+        # graphql-base 12.0.1 pinned ~15.30.2 - keep that pin until graphqlite catches up (same as stripe-wallet).
         env:
+          GRAPHQL_PINS: 'webonyx/graphql-php:~15.30.2'
           COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.ENTERPRISE_GITHUB_TOKEN || secrets.GH_TOKEN || github.token }}"}}'
         run: |
           $GITHUB_WORKSPACE/source/test-module/.github/scripts/graphql-install.sh bin/oe-console
