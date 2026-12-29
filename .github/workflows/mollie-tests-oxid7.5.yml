@@ -124,6 +124,9 @@ jobs:
 
       - name: Install payment-base at shop level
         run: |
+          # Composer >= 2.10 refuses every phpmailer/phpmailer release (oxideshop-ce requires ^6.5) on its security advisories;
+          # it is the shop core's dependency, not ours. Ignore that one package only - any other insecure package still blocks.
+          docker compose exec -T php composer config --json policy.advisories.ignore '["phpmailer/phpmailer"]'
           docker compose exec -T php composer require "oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}" --no-interaction --no-update
 
       - name: Install module
@@ -311,7 +314,11 @@ jobs:
 
       - name: Pin payment-base
         working-directory: source/test-module
-        run: composer require "oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}" --no-update --no-interaction
+        run: |
+          # Composer >= 2.10 refuses every phpmailer/phpmailer release (oxideshop-ce requires ^6.5) on its security advisories;
+          # it is the shop core's dependency, not ours. Ignore that one package only - any other insecure package still blocks.
+          composer config --json policy.advisories.ignore '["phpmailer/phpmailer"]'
+          composer require "oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}" --no-update --no-interaction
 
       - name: Install module dependencies
         id: dependencies
@@ -379,6 +386,9 @@ jobs:
 
       - name: Pin payment-base
         run: |
+          # Composer >= 2.10 refuses every phpmailer/phpmailer release (oxideshop-ce requires ^6.5) on its security advisories;
+          # it is the shop core's dependency, not ours. Ignore that one package only - any other insecure package still blocks.
+          docker compose exec -T php bash -c "cd /var/www/test-module && composer config --json policy.advisories.ignore '[\"phpmailer/phpmailer\"]'"
           docker compose exec -T php bash -c "cd /var/www/test-module && composer require 'oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}' --no-update --no-interaction"
 
       - name: Install module dependencies
@@ -454,6 +464,9 @@ jobs:
 
       - name: Install payment-base at shop level
         run: |
+          # Composer >= 2.10 refuses every phpmailer/phpmailer release (oxideshop-ce requires ^6.5) on its security advisories;
+          # it is the shop core's dependency, not ours. Ignore that one package only - any other insecure package still blocks.
+          docker compose exec -T php composer config --json policy.advisories.ignore '["phpmailer/phpmailer"]'
           docker compose exec -T php composer require "oxid-esales/payment-base:dev-${PAYMENT_BASE_BRANCH}${PAYMENT_BASE_VERSION_ALIAS}" --no-interaction --no-update
 
       - name: Install testing dependencies
