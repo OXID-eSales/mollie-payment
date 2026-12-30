@@ -5,6 +5,8 @@ All notable changes to this module are documented here. Format follows
 
 ## [Unreleased]
 
+## [v1.0.0-rc4] - 2026-12-30
+
 ### Fixed
 - **MOL-41: a card form error names the field to fix.** The card form showed only Mollie's summary "One or more
   fields are invalid" and marked no field. Each card field (number, holder, expiry, CVC) now shows its own message under
