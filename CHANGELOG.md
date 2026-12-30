@@ -12,6 +12,12 @@ All notable changes to this module are documented here. Format follows
   marked, including an empty one ("Please check this field."). Applies to the standard order page and the One Page
   Checkout footer.
 
+- **MOL-41: a refused payment start no longer shows the contract id.** When Mollie returned no checkout URL (for
+  example over a method's amount limit), the shopper read "Mollie did not return a checkout URL for contract <id>". The
+  message is now the translated sentence the standard checkout shows in the same case ("Payment via Mollie is not
+  available right now…"); the contract id goes to the log as a warning. The error code `MOLLIE_NO_CHECKOUT_URL` is
+  unchanged.
+
 ### Changed
 - **MOL-41: in the One Page Checkout, a payment error that is not about a card field goes to the checkout's error
   bar.** A refused payment start, a missing Mollie.js or a failed tokenisation is sent as a document `oe:payment:error`
