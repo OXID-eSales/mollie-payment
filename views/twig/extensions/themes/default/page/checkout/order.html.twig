@@ -61,7 +61,8 @@
                  data-mollie-components-profile-id-value="{{ oViewConf.getMollieProfileId() }}"
                  data-mollie-components-testmode-value="{{ oViewConf.isMollieTestMode() ? 'true' : 'false' }}"
                  data-mollie-components-locale-value="{{ oViewConf.getMollieComponentsLocale() }}"
-                 data-mollie-components-debug-value="{{ oViewConf.isMollieDebugLoggingEnabled() ? 'true' : 'false' }}">
+                 data-mollie-components-debug-value="{{ oViewConf.isMollieDebugLoggingEnabled() ? 'true' : 'false' }}"
+                 data-mollie-components-field-message-value="{{ translate({ ident: 'MOLLIE_CARD_FIELD_CHECK' }) }}">
 
               <div data-mollie-agb-gate-target="region">
                 {% if mollieMethods|length == 1 %}

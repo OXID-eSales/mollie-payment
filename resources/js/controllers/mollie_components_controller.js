@@ -37,11 +37,14 @@ export default class extends Controller {
     // Id of the core order form the "Order now" button submits (index.php?cl=order&fnc=execute).
     formId: { type: String, default: 'orderConfirmAgbBottom' },
     debug: { type: Boolean, default: false },
+    // MOL-41: shown under a card field Mollie refused without a message of its own (e.g. left empty).
+    fieldMessage: { type: String, default: 'Please check this field.' },
   }
 
   connect() {
     this._debug = createDebugLogger(() => this.debugValue)
     this._components = {}
+    this._fieldState = {}
     this._mounting = null
     this._inFlight = false
     this._orderButton = null
@@ -80,7 +83,9 @@ export default class extends Controller {
       }
       this._debug('Mollie component unmounted', { name })
     }
+    this._clearFieldMarks()
     this._components = {}
+    this._fieldState = {}
     this._mollie = null
     this._mounting = null
   }
@@ -194,6 +199,8 @@ export default class extends Controller {
     try {
       const { token, error } = await this._mollie.createToken()
       if (error) {
+        // MOL-41: mark every field Mollie did not accept; the summary stays below them.
+        this._markRefusedFields()
         this._showError(error.message || 'Please check your card details.')
         this._releaseOrderButton()
         return
@@ -232,12 +239,88 @@ export default class extends Controller {
     form.requestSubmit ? form.requestSubmit() : form.submit()
   }
 
+  /**
+   * MOL-41: keep the last `change` state of each card field ({ error, touched, valid, dirty }) and
+   * show its error under that field. It used to go into the one shared box, where the last field
+   * won and any valid keystroke elsewhere wiped it, so nothing pointed at the field to fix.
+   */
   _fieldChanged(name, event) {
-    if (event && event.error && event.touched) {
-      this._showError(event.error)
+    const state = {
+      error: event && typeof event.error === 'string' ? event.error : '',
+      touched: Boolean(event && event.touched),
+      valid: Boolean(event && event.valid),
+    }
+    this._fieldState[name] = state
+    if (state.error && state.touched) {
+      this._markField(name, state.error)
       return
     }
-    this._clearError()
+    this._unmarkField(name)
+    if (state.valid && !this._anyFieldMarked()) {
+      this._clearError()
+    }
+  }
+
+  /** After createToken() refused: mark every mounted field Mollie has not reported valid. */
+  _markRefusedFields() {
+    for (const name of FIELDS) {
+      if (!this._components[name]) {
+        continue
+      }
+      const state = this._fieldState[name]
+      if (state && state.valid) {
+        continue
+      }
+      this._markField(name, (state && state.error) || this.fieldMessageValue)
+    }
+  }
+
+  _fieldMount(name) {
+    const has = `has${name.charAt(0).toUpperCase()}${name.slice(1)}Target`
+    return this[has] ? this[`${name}Target`] : null
+  }
+
+  _markField(name, message) {
+    const mount = this._fieldMount(name)
+    if (!mount) {
+      return
+    }
+    mount.classList.add('is-invalid')
+    let feedback = this._feedbackFor(mount)
+    if (!feedback) {
+      feedback = document.createElement('div')
+      feedback.className = 'invalid-feedback d-block'
+      feedback.setAttribute('data-mollie-card-feedback', name)
+      mount.insertAdjacentElement('afterend', feedback)
+    }
+    feedback.textContent = message
+  }
+
+  _unmarkField(name) {
+    const mount = this._fieldMount(name)
+    if (!mount) {
+      return
+    }
+    mount.classList.remove('is-invalid')
+    const feedback = this._feedbackFor(mount)
+    if (feedback) {
+      feedback.remove()
+    }
+  }
+
+  _feedbackFor(mount) {
+    const next = mount.nextElementSibling
+    return next && next.hasAttribute('data-mollie-card-feedback') ? next : null
+  }
+
+  _anyFieldMarked() {
+    return Boolean(this.element.querySelector('[data-mollie-card-feedback]'))
+  }
+
+  _clearFieldMarks() {
+    for (const name of FIELDS) {
+      this._unmarkField(name)
+    }
   }
 
   _loadMollieJs() {

@@ -158,6 +158,35 @@ final class MolliePaymentHandlerTest extends TestCase
         self::assertSame('MOLLIE_NO_CHECKOUT_URL', $result->getErrorCode());
     }
 
+    /**
+     * MOL-41: the footer and OPC's error bar print the message verbatim, so it is the translated sentence
+     * and never carries the contract id (an internal handle of the payment). The id goes to the log.
+     */
+    public function testNoCheckoutUrlShowsATranslatedSentenceAndLogsTheContractIdInstead(): void
+    {
+        $contract = $this->createMock(PaymentContractInterface::class);
+        $contract->method('getId')->willReturn('ct_123');
+        $dispatcher = $this->dispatcherThatMutates(static function (EventContext $context) use ($contract): void {
+            $context->setContract($contract);
+        });
+        $logger = $this->createMock(\Psr\Log\LoggerInterface::class);
+        $logger->expects(self::once())->method('warning')->with(
+            self::stringContains('no checkout URL'),
+            self::callback(static fn (array $c): bool => ($c['contractId'] ?? null) === 'ct_123'),
+        );
+
+        $result = (new TestableMolliePaymentHandler($dispatcher, $logger))
+            ->processPayment($this->createMock(PaymentContextInterface::class));
+
+        self::assertSame(MolliePaymentHandler::ERROR_NO_CHECKOUT_URL, $result->getErrorCode());
+        self::assertSame(
+            MolliePaymentHandler::MESSAGE_CHECKOUT_UNAVAILABLE,
+            $result->getErrorMessage(),
+            'the translated sentence the standard checkout shows in the same case',
+        );
+        self::assertStringNotContainsString('ct_123', (string) $result->getErrorMessage());
+    }
+
     public function testProcessPaymentSwallowsDispatchFailuresAsAnErrorResult(): void
     {
         // The shared ladder absorbs a failing dispatch into "no checkout available" (same

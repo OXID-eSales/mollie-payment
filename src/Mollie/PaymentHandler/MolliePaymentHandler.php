@@ -70,6 +70,12 @@ class MolliePaymentHandler implements ContractFirstPaymentHandlerInterface
     /** MOL-39: another request of this shopper creates the order; also the language key of the sentence. */
     public const ERROR_ORDER_IN_PROGRESS = 'MOLLIE_ORDER_IN_PROGRESS';
 
+    /** Error code when Mollie gave no checkout URL (e.g. the amount is over the method's limit). */
+    public const ERROR_NO_CHECKOUT_URL = 'MOLLIE_NO_CHECKOUT_URL';
+
+    /** MOL-41: the sentence shown for it - the one the standard cl=order flow shows in the same case. */
+    public const MESSAGE_CHECKOUT_UNAVAILABLE = 'MOLLIE_CHECKOUT_UNAVAILABLE';
+
     public function __construct(
         private readonly CheckoutSessionStarter $checkoutStarter,
         private readonly LoggerInterface $logger,
@@ -183,9 +189,15 @@ class MolliePaymentHandler implements ContractFirstPaymentHandlerInterface
             );
         }
 
+        // MOL-41: the footer and OPC's error bar print the message verbatim - a translated sentence, never the
+        // contract id (an internal handle of the payment). The id is for the log.
+        $this->logger->warning('[MolliePaymentHandler] Mollie returned no checkout URL', [
+            'contractId' => $outcome->contractId,
+        ]);
+
         return PaymentHandlerResult::error(
-            'Mollie did not return a checkout URL for contract ' . $outcome->contractId,
-            'MOLLIE_NO_CHECKOUT_URL',
+            $this->translator->translateString(self::MESSAGE_CHECKOUT_UNAVAILABLE),
+            self::ERROR_NO_CHECKOUT_URL,
         );
     }
 

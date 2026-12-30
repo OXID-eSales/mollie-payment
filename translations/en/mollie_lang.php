@@ -16,6 +16,8 @@ $aLang = [
     'MOLLIE_CARD_HOLDER' => 'Cardholder name',
     'MOLLIE_CARD_EXPIRY' => 'Expiry date',
     'MOLLIE_CARD_CVC' => 'CVC',
+    // MOL-41: under a card field Mollie refused without a message of its own.
+    'MOLLIE_CARD_FIELD_CHECK' => 'Please check this field.',
 
     // Post-checkout return messages (shown on the storefront after returning from Mollie).
     'MOLLIE_RETURN_PENDING' => 'Your payment is being processed. We will confirm your order as soon as Mollie completes the payment.',

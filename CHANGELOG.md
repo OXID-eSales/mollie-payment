@@ -5,6 +5,27 @@ All notable changes to this module are documented here. Format follows
 
 ## [Unreleased]
 
+## [v1.0.0-rc4] - 2026-12-30
+
+### Fixed
+- **MOL-41: a card form error names the field to fix.** The card form showed only Mollie's summary "One or more
+  fields are invalid" and marked no field. Each card field (number, holder, expiry, CVC) now shows its own message under
+  it and is highlighted while invalid; when Mollie refuses to tokenise the card, every field it did not accept is
+  marked, including an empty one ("Please check this field."). Applies to the standard order page and the One Page
+  Checkout footer.
+
+- **MOL-41: a refused payment start no longer shows the contract id.** When Mollie returned no checkout URL (for
+  example over a method's amount limit), the shopper read "Mollie did not return a checkout URL for contract <id>". The
+  message is now the translated sentence the standard checkout shows in the same case ("Payment via Mollie is not
+  available right now…"); the contract id goes to the log as a warning. The error code `MOLLIE_NO_CHECKOUT_URL` is
+  unchanged.
+
+### Changed
+- **MOL-41: in the One Page Checkout, every Mollie payment error goes to the checkout's error bar.** The footer has
+  no error box of its own any more. A refused card (Mollie's summary, e.g. "One or more fields are invalid", with the
+  fields marked as above), a refused payment start, a missing Mollie.js or a failed tokenisation is sent as a document
+  `oe:payment:error` event with `message`, `code` and `paymentMethod`, and OPC shows it at the top of the modal.
+
 ## [v1.0.0-rc.3] - 2026-12-29
 
 ### Changed
