@@ -5,6 +5,19 @@ All notable changes to this module are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+- **MOL-41: a card form error names the field to fix.** The card form showed only Mollie's summary "One or more
+  fields are invalid" and marked no field. Each card field (number, holder, expiry, CVC) now shows its own message under
+  it and is highlighted while invalid; when Mollie refuses to tokenise the card, every field it did not accept is
+  marked, including an empty one ("Please check this field."). Applies to the standard order page and the One Page
+  Checkout footer.
+
+### Changed
+- **MOL-41: in the One Page Checkout, a payment error that is not about a card field goes to the checkout's error
+  bar.** A refused payment start, a missing Mollie.js or a failed tokenisation is sent as a document `oe:payment:error`
+  event with `message`, `code` and `paymentMethod`, and is no longer shown in the box under the card form. Card-field
+  errors stay next to the fields.
+
 ## [v1.0.0-rc.3] - 2026-12-29
 
 ### Changed

@@ -23,7 +23,9 @@
      data-mollie-checkout-footer-testmode-value="{{ mollieConfig.testmode ? 'true' : 'false' }}"
      data-mollie-checkout-footer-locale-value="{{ mollieConfig.locale }}"
      data-mollie-checkout-footer-inline-card-value="{{ mollieConfig.inlineCardEnabled ? 'true' : 'false' }}"
-     data-mollie-checkout-footer-debug-value="{{ mollieConfig.debug ? 'true' : 'false' }}">
+     data-mollie-checkout-footer-debug-value="{{ mollieConfig.debug ? 'true' : 'false' }}"
+     {# MOL-41: shown under a card field Mollie refused without a message of its own (e.g. left empty). #}
+     data-mollie-checkout-footer-field-message-value="{{ translate({ ident: 'MOLLIE_CARD_FIELD_CHECK' }) }}">
 
     {% if mollieConfig.methods is not empty %}
         {% if mollieConfig.methods|length == 1 %}
@@ -133,7 +135,8 @@ class MollieCheckoutFooterController extends BaseController {
       testmode: Boolean,
       locale: String,
       inlineCard: Boolean,
-      debug: Boolean
+      debug: Boolean,
+      fieldMessage: String
     }
 
     static targets = [
@@ -144,6 +147,7 @@ class MollieCheckoutFooterController extends BaseController {
     connect() {
       this._connected = true;
       this._components = {};
+      this._fieldState = {};
       this._mdbg('[MollieCheckoutFooter] Connected');
       if (this.hasSubmitButtonTarget && MollieCheckoutFooterSubmitState.inFlight()) {
         // Never hand the button back while a checkout is still in flight.
@@ -169,7 +173,9 @@ class MollieCheckoutFooterController extends BaseController {
       // so exactly ONE set of Components survives instead of a doubled set.
       this._connected = false;
       this._clearMountedFields();
+      this._clearFieldMarks();
       this._components = {};
+      this._fieldState = {};
       this._mollie = null;
     }
 
@@ -243,13 +249,14 @@ class MollieCheckoutFooterController extends BaseController {
 
         var result = await this._processCheckout(this._selectedMethod(), cardToken);
         if (!result.success) {
-          throw new Error(result.errorMessage || result.error || 'Payment could not be started.');
+          throw this._failure(result.errorCode || 'CHECKOUT_REFUSED',
+            result.errorMessage || result.error || 'Payment could not be started.');
         }
 
         var meta = result.metadata || {};
         var redirectUrl = meta.redirectUrl || result.redirectUrl;
         if (!redirectUrl) {
-          throw new Error('Mollie did not return a redirect URL.');
+          throw this._failure('NO_REDIRECT_URL', 'Mollie did not return a redirect URL.');
         }
         this._mdbg('[MollieCheckoutFooter] Redirecting to Mollie:', redirectUrl);
         window.location.href = redirectUrl;
@@ -258,7 +265,7 @@ class MollieCheckoutFooterController extends BaseController {
         // Released only on failure: a successful submit navigates to Mollie,
         // and the shopper must not be able to start a second one on the way out.
         MollieCheckoutFooterSubmitState.end();
-        this._showError(err.message);
+        this._raisePaymentError(err);
         this._setLoading(false);
       }
     }
@@ -308,34 +315,36 @@ class MollieCheckoutFooterController extends BaseController {
         credentials: 'same-origin',
         body: JSON.stringify(body)
       });
-      if (!resp.ok) throw new Error('HTTP error: ' + resp.status);
+      if (!resp.ok) throw this._failure('HTTP_' + resp.status, 'HTTP error: ' + resp.status);
       var text = await resp.text();
       try {
         return JSON.parse(text);
       } catch (e) {
         console.error('[MollieCheckoutFooter] Invalid JSON response:', text.substring(0, 200));
-        throw new Error('Server returned an invalid response. Please try again.');
+        throw this._failure('INVALID_RESPONSE', 'Server returned an invalid response. Please try again.');
       }
     }
 
     async _tokenize() {
       await this._ensureComponents();
       if (!this._mollie) {
-        this._showError('Card form is not ready. Please try again.');
-        return null;
+        throw this._failure('CARD_FORM_NOT_READY', 'Card form is not ready. Please try again.');
       }
+      var res;
       try {
-        var res = await this._mollie.createToken();
-        if (res.error) {
-          this._showError(res.error.message || 'Please check your card details.');
-          return null;
-        }
-        return res.token;
+        res = await this._mollie.createToken();
       } catch (e) {
         this._mdbg('[MollieCheckoutFooter] createToken failed', e);
-        this._showError('Could not process the card. Please try again.');
+        throw this._failure('TOKENIZATION_FAILED', 'Could not process the card. Please try again.');
+      }
+      if (res.error) {
+        // MOL-41: a card-field refusal stays next to the fields — every field Mollie did not
+        // accept is marked, and the summary sits under them. It does not go to OPC's bar.
+        this._markRefusedFields();
+        this._showError(res.error.message || 'Please check your card details.');
         return null;
       }
+      return res.token;
     }
 
     async _ensureComponents() {
@@ -364,7 +373,7 @@ class MollieCheckoutFooterController extends BaseController {
         // do NOT mount — the freshly reconnected instance will. Prevents a second field set.
         if (!this._connected) return;
         if (!window.Mollie) {
-          this._showError('Mollie.js is unavailable.');
+          this._raisePaymentError(this._failure('MOLLIE_JS_UNAVAILABLE', 'Mollie.js is unavailable.'));
           return;
         }
         this._mollie = window.Mollie(this.profileIdValue, {
@@ -378,6 +387,7 @@ class MollieCheckoutFooterController extends BaseController {
           mount.innerHTML = ''; // drop any leftover component before mounting (belt-and-suspenders)
           var component = this._mollie.createComponent(name);
           component.mount(mount);
+          component.addEventListener('change', this._fieldChanged.bind(this, name));
           this._components[name] = component;
         }
         this._mdbg('[MollieCheckoutFooter] Components mounted', Object.keys(this._components));
@@ -419,6 +429,101 @@ class MollieCheckoutFooterController extends BaseController {
         this.submitButtonTarget.disabled = on;
         this.submitButtonTarget.classList.toggle('processing', on);
       }
+    }
+
+    /**
+     * MOL-41: the last `change` state Mollie reported for one card field
+     * ({ error, touched, valid, dirty }). Mollie sends a field's own error only
+     * once the shopper has left it; until then the field is merely "not valid".
+     */
+    _fieldChanged(name, event) {
+      var state = {
+        error: event && typeof event.error === 'string' ? event.error : '',
+        touched: Boolean(event && event.touched),
+        valid: Boolean(event && event.valid)
+      };
+      this._fieldState[name] = state;
+      if (state.error && state.touched) {
+        this._markField(name, state.error);
+        return;
+      }
+      this._unmarkField(name);
+      if (state.valid && !this._anyFieldMarked()) this._hideError();
+    }
+
+    /** After createToken() refused: mark every mounted field Mollie has not reported valid. */
+    _markRefusedFields() {
+      for (var i = 0; i < FIELDS.length; i++) {
+        var name = FIELDS[i];
+        if (!this._components[name]) continue;
+        var state = this._fieldState[name];
+        if (state && state.valid) continue;
+        this._markField(name, (state && state.error) || this.fieldMessageValue || 'Please check this field.');
+      }
+    }
+
+    _fieldMount(name) {
+      return this['has' + name.charAt(0).toUpperCase() + name.slice(1) + 'Target'] ? this[name + 'Target'] : null;
+    }
+
+    _markField(name, message) {
+      var mount = this._fieldMount(name);
+      if (!mount) return;
+      mount.classList.add('is-invalid');
+      var feedback = this._feedbackFor(mount);
+      if (!feedback) {
+        feedback = document.createElement('div');
+        feedback.className = 'invalid-feedback d-block';
+        feedback.setAttribute('data-mollie-card-feedback', name);
+        mount.insertAdjacentElement('afterend', feedback);
+      }
+      feedback.textContent = message;
+    }
+
+    _unmarkField(name) {
+      var mount = this._fieldMount(name);
+      if (!mount) return;
+      mount.classList.remove('is-invalid');
+      var feedback = this._feedbackFor(mount);
+      if (feedback) feedback.remove();
+    }
+
+    _feedbackFor(mount) {
+      var next = mount.nextElementSibling;
+      return next && next.hasAttribute('data-mollie-card-feedback') ? next : null;
+    }
+
+    _anyFieldMarked() {
+      return Boolean(this.element.querySelector('[data-mollie-card-feedback]'));
+    }
+
+    _clearFieldMarks() {
+      for (var i = 0; i < FIELDS.length; i++) this._unmarkField(FIELDS[i]);
+    }
+
+    /** An Error carrying a stable code; OPC and logs act on the code, never on the text. */
+    _failure(code, message) {
+      var err = new Error(message);
+      err.code = code;
+      return err;
+    }
+
+    /**
+     * MOL-41: an error that is not about a card field (the payment could not be
+     * started, Mollie.js missing, tokenisation crashed) goes to OPC's error bar at
+     * the top of the checkout — this footer only ever renders inside OPC. A
+     * document `oe:*` event reaches OPC's EventBus through its document bridge.
+     * No `fields`: OPC would look for them among its own inputs.
+     */
+    _raisePaymentError(err) {
+      var message = (err && err.message) || 'Payment could not be started.';
+      document.dispatchEvent(new CustomEvent('oe:payment:error', {
+        detail: {
+          message: message,
+          code: (err && err.code) || 'PAYMENT_FAILED',
+          paymentMethod: this.paymentMethodValue
+        }
+      }));
     }
 
     _showError(msg) {
