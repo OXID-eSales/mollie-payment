@@ -35,8 +35,9 @@ test.describe('MOL-22 — OPC footer names a not-orderable item clearly', () => 
             setArticleStock(PRODUCT_ID, { stock: 0, flag: 3 });
             await submitOpcMollieFooter(modal);
 
-            const error = footer.locator('[data-mollie-checkout-footer-target="error"]');
-            await expect(error, 'the footer shows an error').toBeVisible({ timeout: 20_000 });
+            // MOL-41: the footer has no error box of its own; the sentence is on OPC's error bar.
+            const error = modal.locator('[data-notification-target="container"]:not(.d-none)');
+            await expect(error, 'the checkout error bar shows an error').toBeVisible({ timeout: 20_000 });
             const text = (await error.textContent()) ?? '';
             expect(text, 'a clear, translated sentence').toMatch(CLEAR_MESSAGE);
             expect(text, 'the item is named').toMatch(/Ocean Eyes/);

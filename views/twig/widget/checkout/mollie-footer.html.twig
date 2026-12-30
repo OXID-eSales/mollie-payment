@@ -86,10 +86,8 @@
         </div>
     {% endif %}
 
-    <div class="alert alert-danger mt-2" data-mollie-checkout-footer-target="error"
-         style="display: none;" role="alert">
-        <span data-mollie-checkout-footer-target="errorMessage"></span>
-    </div>
+    {# MOL-41: no error box of its own - every error goes to OPC's error bar at the top of the modal
+       (`oe:payment:error`); a card field Mollie refuses is also marked where it stands. #}
 
     <div class="d-flex justify-content-end align-items-center mt-3">
         <button type="button" class="btn btn-primary btn-lg"
@@ -140,7 +138,7 @@ class MollieCheckoutFooterController extends BaseController {
     }
 
     static targets = [
-      'submitButton', 'error', 'errorMessage', 'methodRadio', 'cardFields',
+      'submitButton', 'methodRadio', 'cardFields',
       'cardNumber', 'cardHolder', 'expiryDate', 'verificationCode'
     ]
 
@@ -233,7 +231,6 @@ class MollieCheckoutFooterController extends BaseController {
       }
       MollieCheckoutFooterSubmitState.begin();
 
-      this._hideError();
       this._setLoading(true);
 
       try {
@@ -241,9 +238,7 @@ class MollieCheckoutFooterController extends BaseController {
         if (this._isCardMode()) {
           cardToken = await this._tokenize();
           if (!cardToken) {
-            MollieCheckoutFooterSubmitState.end();
-            this._setLoading(false);
-            return; // tokenization error already shown
+            throw this._failure('TOKENIZATION_FAILED', 'Could not process the card. Please try again.');
           }
         }
 
@@ -338,11 +333,10 @@ class MollieCheckoutFooterController extends BaseController {
         throw this._failure('TOKENIZATION_FAILED', 'Could not process the card. Please try again.');
       }
       if (res.error) {
-        // MOL-41: a card-field refusal stays next to the fields — every field Mollie did not
-        // accept is marked, and the summary sits under them. It does not go to OPC's bar.
+        // MOL-41: every field Mollie did not accept is marked where it stands; the summary goes to
+        // OPC's error bar like every other checkout error.
         this._markRefusedFields();
-        this._showError(res.error.message || 'Please check your card details.');
-        return null;
+        throw this._failure('CARD_FIELDS_INVALID', res.error.message || 'Please check your card details.');
       }
       return res.token;
     }
@@ -448,7 +442,6 @@ class MollieCheckoutFooterController extends BaseController {
         return;
       }
       this._unmarkField(name);
-      if (state.valid && !this._anyFieldMarked()) this._hideError();
     }
 
     /** After createToken() refused: mark every mounted field Mollie has not reported valid. */
@@ -493,10 +486,6 @@ class MollieCheckoutFooterController extends BaseController {
       return next && next.hasAttribute('data-mollie-card-feedback') ? next : null;
     }
 
-    _anyFieldMarked() {
-      return Boolean(this.element.querySelector('[data-mollie-card-feedback]'));
-    }
-
     _clearFieldMarks() {
       for (var i = 0; i < FIELDS.length; i++) this._unmarkField(FIELDS[i]);
     }
@@ -509,11 +498,10 @@ class MollieCheckoutFooterController extends BaseController {
     }
 
     /**
-     * MOL-41: an error that is not about a card field (the payment could not be
-     * started, Mollie.js missing, tokenisation crashed) goes to OPC's error bar at
-     * the top of the checkout — this footer only ever renders inside OPC. A
-     * document `oe:*` event reaches OPC's EventBus through its document bridge.
-     * No `fields`: OPC would look for them among its own inputs.
+     * MOL-41: every error goes to OPC's error bar at the top of the checkout — this
+     * footer only ever renders inside OPC. A document `oe:*` event reaches OPC's
+     * EventBus through its document bridge. No `fields`: OPC would look for them
+     * among its own inputs; the card fields are marked by this controller.
      */
     _raisePaymentError(err) {
       var message = (err && err.message) || 'Payment could not be started.';
@@ -524,17 +512,6 @@ class MollieCheckoutFooterController extends BaseController {
           paymentMethod: this.paymentMethodValue
         }
       }));
-    }
-
-    _showError(msg) {
-      if (this.hasErrorTarget && this.hasErrorMessageTarget) {
-        this.errorMessageTarget.textContent = msg;
-        this.errorTarget.style.display = 'block';
-      }
-    }
-
-    _hideError() {
-      if (this.hasErrorTarget) this.errorTarget.style.display = 'none';
     }
   }
 

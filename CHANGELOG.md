@@ -19,10 +19,10 @@ All notable changes to this module are documented here. Format follows
   unchanged.
 
 ### Changed
-- **MOL-41: in the One Page Checkout, a payment error that is not about a card field goes to the checkout's error
-  bar.** A refused payment start, a missing Mollie.js or a failed tokenisation is sent as a document `oe:payment:error`
-  event with `message`, `code` and `paymentMethod`, and is no longer shown in the box under the card form. Card-field
-  errors stay next to the fields.
+- **MOL-41: in the One Page Checkout, every Mollie payment error goes to the checkout's error bar.** The footer has
+  no error box of its own any more. A refused card (Mollie's summary, e.g. "One or more fields are invalid", with the
+  fields marked as above), a refused payment start, a missing Mollie.js or a failed tokenisation is sent as a document
+  `oe:payment:error` event with `message`, `code` and `paymentMethod`, and OPC shows it at the top of the modal.
 
 ## [v1.0.0-rc.3] - 2026-12-29
 
